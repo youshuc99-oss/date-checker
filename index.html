@@ -1,19 +1,745 @@
+
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Delivery Date Confirmation</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>配達日確認ツール</title>
+<style>
+  :root {
+    --ok: #16a34a;
+    --ok-bg: #dcfce7;
+    --ng: #dc2626;
+    --ng-bg: #fee2e2;
+    --warn: #d97706;
+    --warn-bg: #fef9c3;
+    --neutral-bg: #f8fafc;
+    --card-bg: #ffffff;
+    --text: #0f172a;
+    --text-muted: #64748b;
+    --border: #e2e8f0;
+    --accent: #2563eb;
+    --accent-bg: #eff6ff;
+    --radius: 16px;
+    --shadow: 0 2px 12px rgba(0,0,0,0.08);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic', sans-serif;
+    background: var(--neutral-bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    background: var(--card-bg);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+    text-align: center;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: var(--shadow);
+  }
+
+  header h1 {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: var(--accent);
+  }
+
+  header p {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  .main { flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 14px; max-width: 500px; margin: 0 auto; width: 100%; }
+
+  /* --- 基準日カード --- */
+  .card {
+    background: var(--card-bg);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    padding: 16px;
+    box-shadow: var(--shadow);
+  }
+
+  .card-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+  }
+
+  .target-date-display {
+    font-size: 32px;
+    font-weight: 800;
+    color: var(--accent);
+    text-align: center;
+    padding: 8px 0;
+    letter-spacing: 1px;
+  }
+
+  .date-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .date-btn {
+    background: var(--accent-bg);
+    color: var(--accent);
+    border: 2px solid transparent;
+    border-radius: 10px;
+    padding: 10px 4px;
+    font-size: 14px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+
+  .date-btn:active { transform: scale(0.96); }
+  .date-btn.active { background: var(--accent); color: #fff; }
+
+  .custom-date-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-top: 10px;
+  }
+
+  .custom-date-row input[type="date"] {
+    flex: 1;
+    padding: 9px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    font-size: 15px;
+    font-family: inherit;
+    color: var(--text);
+    background: var(--card-bg);
+  }
+
+  .custom-date-row button {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 9px 18px;
+    font-size: 14px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  /* --- 判定結果 --- */
+  .result-area {
+    border-radius: var(--radius);
+    padding: 20px 16px;
+    text-align: center;
+    min-height: 120px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.3s, border-color 0.3s;
+    background: var(--card-bg);
+    border: 2px solid var(--border);
+    box-shadow: var(--shadow);
+  }
+
+  .result-area.ok    { background: var(--ok-bg);   border-color: var(--ok); }
+  .result-area.ng    { background: var(--ng-bg);   border-color: var(--ng); }
+  .result-area.warn  { background: var(--warn-bg); border-color: var(--warn); }
+
+  .result-icon { font-size: 52px; line-height: 1; margin-bottom: 6px; }
+  .result-label { font-size: 22px; font-weight: 800; letter-spacing: 1px; }
+  .result-label.ok   { color: var(--ok); }
+  .result-label.ng   { color: var(--ng); }
+  .result-label.warn { color: var(--warn); }
+
+  .result-detail { font-size: 13px; color: var(--text-muted); margin-top: 6px; }
+  .result-read   { font-size: 17px; font-weight: 700; color: var(--text); margin-top: 4px; }
+
+  /* --- カメラ --- */
+  .camera-card { background: var(--card-bg); border-radius: var(--radius); border: 1px solid var(--border); overflow: hidden; box-shadow: var(--shadow); }
+
+  .camera-header { padding: 12px 16px 0; }
+  .camera-header .card-label { margin-bottom: 0; }
+
+  #video-wrap {
+    position: relative;
+    width: 100%;
+    background: #000;
+    aspect-ratio: 4/3;
+    overflow: hidden;
+  }
+
+  #video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .scan-line {
+    position: absolute;
+    top: 50%;
+    left: 10%;
+    width: 80%;
+    height: 3px;
+    background: rgba(37,99,235,0.7);
+    box-shadow: 0 0 8px rgba(37,99,235,0.5);
+    animation: scan 2s linear infinite;
+  }
+
+  @keyframes scan {
+    0%   { top: 20%; }
+    50%  { top: 80%; }
+    100% { top: 20%; }
+  }
+
+  .focus-box {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 75%;
+    aspect-ratio: 3/1;
+    border: 2px solid rgba(255,255,255,0.8);
+    border-radius: 6px;
+    pointer-events: none;
+  }
+
+  .focus-hint {
+    position: absolute;
+    bottom: 10px;
+    left: 0; right: 0;
+    text-align: center;
+    color: rgba(255,255,255,0.9);
+    font-size: 11px;
+    font-weight: 600;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+  }
+
+  #canvas { display: none; }
+
+  .camera-footer { padding: 12px 16px; display: flex; gap: 10px; align-items: center; }
+
+  #start-btn {
+    flex: 1;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    padding: 14px;
+    font-size: 16px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+
+  #start-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  #snap-btn {
+    flex: 1;
+    background: #0f172a;
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    padding: 14px;
+    font-size: 16px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    display: none;
+  }
+
+  /* --- OCR状態 --- */
+  .ocr-status {
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-muted);
+    padding: 4px 16px 12px;
+    min-height: 20px;
+  }
+
+  /* --- 履歴 --- */
+  .history-list { display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; }
+  .history-item { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; background: var(--neutral-bg); font-size: 13px; }
+  .history-badge { font-size: 18px; flex-shrink: 0; }
+  .history-text  { flex: 1; }
+  .history-time  { color: var(--text-muted); font-size: 11px; }
+
+  /* --- Tesseract loading overlay --- */
+  #loading-overlay {
+    position: fixed; inset: 0;
+    background: rgba(15,23,42,0.85);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    color: #fff; z-index: 999;
+    gap: 14px;
+  }
+
+  .spinner {
+    width: 44px; height: 44px;
+    border: 4px solid rgba(255,255,255,0.2);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #loading-overlay p { font-size: 15px; font-weight: 600; }
+  #loading-overlay small { font-size: 12px; color: rgba(255,255,255,0.6); }
+</style>
 </head>
 <body>
-    <h1>Delivery Date Confirmation</h1>
-    <p>Your package will arrive on <strong>2026-04-19</strong> at <strong>15:27:40 UTC</strong>.</p>
-    <p>Please confirm your delivery date by clicking the button below:</p>
-    <button onclick="confirmDelivery()">Confirm Delivery Date</button>
-    <script>
-        function confirmDelivery() {
-            alert('Delivery date confirmed!');
+
+<!-- ローディングオーバーレイ -->
+<div id="loading-overlay">
+  <div class="spinner"></div>
+  <p>OCRエンジンを準備中…</p>
+  <small>初回は少し時間がかかります</small>
+</div>
+
+<header>
+  <h1>📦 配達日確認ツール</h1>
+  <p>指定日の目視確認ミスを防ぐ</p>
+</header>
+
+<div class="main">
+
+  <!-- 基準日 -->
+  <div class="card">
+    <div class="card-label">📅 基準日（確認する配達日）</div>
+    <div class="target-date-display" id="target-display">----/--/--</div>
+    <div class="date-btns">
+      <button class="date-btn" id="btn-today"   onclick="setRelative(0)">今日</button>
+      <button class="date-btn" id="btn-tomorrow" onclick="setRelative(1)">明日</button>
+      <button class="date-btn" id="btn-d2"       onclick="setRelative(2)">明後日</button>
+    </div>
+    <div class="custom-date-row">
+      <input type="date" id="custom-date">
+      <button onclick="setCustom()">設定</button>
+    </div>
+  </div>
+
+  <!-- 判定結果 -->
+  <div class="result-area" id="result-area">
+    <div class="result-icon">📷</div>
+    <div class="result-label" style="color:var(--text-muted); font-size:16px;">カメラを起動して荷物を写してください</div>
+  </div>
+
+  <!-- カメラ -->
+  <div class="camera-card">
+    <div class="camera-header">
+      <div class="card-label">📸 カメラスキャン</div>
+    </div>
+    <div id="video-wrap">
+      <video id="video" playsinline autoplay muted></video>
+      <div class="scan-line" id="scan-line" style="display:none;"></div>
+      <div class="focus-box" id="focus-box" style="display:none;"></div>
+      <div class="focus-hint" id="focus-hint" style="display:none;">枠内に配達日を合わせてください</div>
+      <canvas id="canvas"></canvas>
+    </div>
+    <div class="camera-footer">
+      <button id="start-btn" onclick="startCamera()">📷 カメラ起動</button>
+      <button id="snap-btn"  onclick="snapAndOCR()">🔍 読み取る</button>
+    </div>
+    <div class="ocr-status" id="ocr-status">カメラを起動すると自動で読み取りを試みます</div>
+  </div>
+
+  <!-- 履歴 -->
+  <div class="card" id="history-card" style="display:none;">
+    <div class="card-label">📋 判定履歴</div>
+    <div class="history-list" id="history-list"></div>
+  </div>
+
+</div>
+
+<!-- Tesseract.js -->
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+<script>
+// ============================================================
+// 設定
+// ============================================================
+let targetDate = null;   // Date オブジェクト
+let worker = null;
+let stream = null;
+let autoTimer = null;
+let isProcessing = false;
+let history = [];
+let activeBtn = null;
+
+const MONTHS_JP = { '1':1,'２':2,'3':3,'4':4,'5':5,'6':6,'7':7,'8':8,'9':9,'10':10,'11':11,'12':12,
+  '一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10,'十一':11,'十二':12 };
+
+// ============================================================
+// 日付ユーティリティ
+// ============================================================
+function toYMD(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth()+1).padStart(2,'0');
+  const day = String(d.getDate()).padStart(2,'0');
+  return `${y}/${m}/${day}`;
+}
+
+function toDisplay(d) {
+  return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`;
+}
+
+function setRelative(offset) {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  setTarget(d, ['btn-today','btn-tomorrow','btn-d2'][offset]);
+}
+
+function setCustom() {
+  const val = document.getElementById('custom-date').value;
+  if (!val) return;
+  const d = new Date(val + 'T00:00:00');
+  setTarget(d, null);
+}
+
+function setTarget(d, btnId) {
+  targetDate = d;
+  document.getElementById('target-display').textContent = toDisplay(d);
+  ['btn-today','btn-tomorrow','btn-d2'].forEach(id => {
+    document.getElementById(id).classList.remove('active');
+  });
+  if (btnId) document.getElementById(btnId).classList.add('active');
+  resetResult();
+}
+
+// ============================================================
+// OCR 初期化
+// ============================================================
+async function initOCR() {
+  try {
+    worker = await Tesseract.createWorker('jpn+eng', 1, {
+      logger: m => {
+        if (m.status === 'recognizing text') {
+          document.getElementById('ocr-status').textContent =
+            `認識中… ${Math.round(m.progress * 100)}%`;
         }
-    </script>
+      }
+    });
+    document.getElementById('loading-overlay').style.display = 'none';
+    setRelative(0); // デフォルト: 今日
+  } catch(e) {
+    document.getElementById('loading-overlay').innerHTML =
+      '<p style="color:#f87171;">OCRの読み込みに失敗しました。ページを再読み込みしてください。</p>';
+  }
+}
+
+// ============================================================
+// 日付パターン抽出
+// ============================================================
+function extractDate(text) {
+  // テキストを正規化
+  const t = text
+    .replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .replace(/\s+/g,' ')
+    .replace(/[Oo]/g,'0')
+    .replace(/[Il]/g,'1');
+
+  const patterns = [
+    // YYYY/MM/DD or YYYY-MM-DD or YYYY.MM.DD
+    /20(\d{2})[\/\-\.年](\d{1,2})[\/\-\.月](\d{1,2})[日]?/g,
+    // MM/DD or M/D (今年扱い)
+    /(\d{1,2})[\/](\d{1,2})(?!\d)/g,
+    // 〇月〇日
+    /(\d{1,2})月(\d{1,2})日/g,
+    // 〇日 単独（月は基準日から推定）
+    /(\d{1,2})日/g,
+  ];
+
+  const now = new Date();
+  const results = [];
+
+  // パターン1: 年月日フル
+  let re = /20(\d{2})[\/\-\.年](\d{1,2})[\/\-\.月](\d{1,2})[日]?/g;
+  let m;
+  while ((m = re.exec(t)) !== null) {
+    const y = 2000 + parseInt(m[1]);
+    const mo = parseInt(m[2]);
+    const d  = parseInt(m[3]);
+    if (mo>=1&&mo<=12&&d>=1&&d<=31) {
+      results.push({ score:10, year:y, month:mo, day:d, raw:m[0] });
+    }
+  }
+
+  // パターン2: MM/DD
+  re = /(\d{1,2})[\/](\d{1,2})(?!\d)/g;
+  while ((m = re.exec(t)) !== null) {
+    const mo = parseInt(m[1]);
+    const d  = parseInt(m[2]);
+    if (mo>=1&&mo<=12&&d>=1&&d<=31) {
+      let y = now.getFullYear();
+      // 来月以降なら今年、過去なら来年も考慮
+      results.push({ score:8, year:y, month:mo, day:d, raw:m[0] });
+    }
+  }
+
+  // パターン3: 〇月〇日
+  re = /(\d{1,2})月(\d{1,2})日/g;
+  while ((m = re.exec(t)) !== null) {
+    const mo = parseInt(m[1]);
+    const d  = parseInt(m[2]);
+    if (mo>=1&&mo<=12&&d>=1&&d<=31) {
+      results.push({ score:9, year:now.getFullYear(), month:mo, day:d, raw:m[0] });
+    }
+  }
+
+  // パターン4: 〇日 (単独)
+  re = /(\d{1,2})日/g;
+  while ((m = re.exec(t)) !== null) {
+    const d = parseInt(m[1]);
+    if (d>=1&&d<=31) {
+      results.push({ score:5, year:now.getFullYear(), month:now.getMonth()+1, day:d, raw:m[0] });
+    }
+  }
+
+  if (results.length === 0) return null;
+
+  // 最高スコアを返す
+  results.sort((a,b) => b.score - a.score);
+  const best = results[0];
+  return {
+    date: new Date(best.year, best.month-1, best.day),
+    text: `${best.year}/${String(best.month).padStart(2,'0')}/${String(best.day).padStart(2,'0')}`,
+    raw: best.raw
+  };
+}
+
+// ============================================================
+// 判定
+// ============================================================
+function isSameDate(a, b) {
+  return a.getFullYear() === b.getFullYear() &&
+         a.getMonth()    === b.getMonth()    &&
+         a.getDate()     === b.getDate();
+}
+
+function showResult(status, readText) {
+  const area = document.getElementById('result-area');
+  area.className = 'result-area ' + status;
+
+  const configs = {
+    ok: {
+      icon: '⭕',
+      label: '一　致',
+      labelClass: 'ok',
+      detail: '読み取り日付が基準日と一致しています',
+    },
+    ng: {
+      icon: '❌',
+      label: '不一致！',
+      labelClass: 'ng',
+      detail: '日付が異なります。確認してください',
+    },
+    warn: {
+      icon: '△',
+      label: '読取不能',
+      labelClass: 'warn',
+      detail: '日付を検出できませんでした',
+    },
+  };
+
+  const cfg = configs[status];
+  area.innerHTML = `
+    <div class="result-icon">${cfg.icon}</div>
+    <div class="result-label ${cfg.labelClass}">${cfg.label}</div>
+    <div class="result-detail">${cfg.detail}</div>
+    ${readText ? `<div class="result-read">読取: ${readText}</div>` : ''}
+    ${targetDate ? `<div class="result-detail" style="margin-top:4px;">基準日: ${toDisplay(targetDate)}</div>` : ''}
+  `;
+
+  playSound(status);
+  addHistory(status, readText);
+}
+
+function resetResult() {
+  const area = document.getElementById('result-area');
+  area.className = 'result-area';
+  area.innerHTML = `<div class="result-icon">📷</div><div class="result-label" style="color:var(--text-muted);font-size:16px;">カメラを起動して荷物を写してください</div>`;
+}
+
+// ============================================================
+// サウンド・バイブ
+// ============================================================
+let audioCtx = null;
+function getCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function playSound(status) {
+  try {
+    const ctx = getCtx();
+    if (status === 'ok') {
+      // 明るいチャイム
+      [523.25, 659.25, 783.99].forEach((freq, i) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.connect(g); g.connect(ctx.destination);
+        o.frequency.value = freq;
+        o.type = 'sine';
+        const t = ctx.currentTime + i * 0.12;
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(0.3, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+        o.start(t); o.stop(t + 0.4);
+      });
+    } else if (status === 'ng') {
+      // 警告ブザー ×2
+      [220, 196].forEach((freq, i) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.connect(g); g.connect(ctx.destination);
+        o.frequency.value = freq;
+        o.type = 'square';
+        const t = ctx.currentTime + i * 0.3;
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(0.4, t + 0.02);
+        g.gain.setValueAtTime(0.4, t + 0.2);
+        g.gain.linearRampToValueAtTime(0, t + 0.28);
+        o.start(t); o.stop(t + 0.3);
+      });
+      // バイブ
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    }
+  } catch(e) {}
+}
+
+// ============================================================
+// カメラ
+// ============================================================
+async function startCamera() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }
+    });
+    const video = document.getElementById('video');
+    video.srcObject = stream;
+    await video.play();
+
+    document.getElementById('start-btn').style.display = 'none';
+    document.getElementById('snap-btn').style.display = 'block';
+    document.getElementById('scan-line').style.display = 'block';
+    document.getElementById('focus-box').style.display = 'block';
+    document.getElementById('focus-hint').style.display = 'block';
+    document.getElementById('ocr-status').textContent = '▶ 自動スキャン中…';
+
+    // 3秒ごとに自動スキャン
+    autoTimer = setInterval(snapAndOCR, 3000);
+  } catch(e) {
+    document.getElementById('ocr-status').textContent = 'カメラを許可してください';
+    alert('カメラへのアクセスを許可してください。\nブラウザのアドレスバー横のカメラアイコンから許可できます。');
+  }
+}
+
+async function snapAndOCR() {
+  if (!worker || isProcessing || !stream) return;
+  isProcessing = true;
+  document.getElementById('ocr-status').textContent = '🔍 解析中…';
+
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('canvas');
+  canvas.width  = video.videoWidth;
+  canvas.height = video.videoHeight;
+  const ctx = canvas.getContext('2d');
+
+  // 中央の帯（高さ40%）をクロップして精度向上
+  const sx = 0;
+  const sy = canvas.height * 0.3;
+  const sw = canvas.width;
+  const sh = canvas.height * 0.4;
+
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+  // クロップキャンバス
+  const crop = document.createElement('canvas');
+  crop.width = sw; crop.height = sh;
+  crop.getContext('2d').drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+
+  try {
+    const { data: { text } } = await worker.recognize(crop);
+    const result = extractDate(text);
+
+    if (!targetDate) {
+      document.getElementById('ocr-status').textContent = '⚠ 基準日を先に設定してください';
+      isProcessing = false;
+      return;
+    }
+
+    if (result) {
+      const match = isSameDate(result.date, targetDate);
+      showResult(match ? 'ok' : 'ng', result.text);
+    } else {
+      showResult('warn', null);
+      document.getElementById('ocr-status').textContent = '日付が見つかりません。枠に近づけてください';
+    }
+  } catch(e) {
+    document.getElementById('ocr-status').textContent = 'エラー: ' + e.message;
+  }
+
+  isProcessing = false;
+
+  // 不一致・一致のとき3秒後に再開
+  if (autoTimer) {
+    clearInterval(autoTimer);
+    setTimeout(() => {
+      if (stream) {
+        document.getElementById('ocr-status').textContent = '▶ 次のスキャンを待機中…';
+        autoTimer = setInterval(snapAndOCR, 3000);
+      }
+    }, 3000);
+  }
+}
+
+// ============================================================
+// 履歴
+// ============================================================
+function addHistory(status, readText) {
+  const icons = { ok:'⭕', ng:'❌', warn:'△' };
+  const labels = { ok:'一致', ng:'不一致', warn:'読取不能' };
+  const now = new Date();
+  const time = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+  
+  history.unshift({ status, readText, time });
+  if (history.length > 10) history.pop();
+
+  const card = document.getElementById('history-card');
+  const list  = document.getElementById('history-list');
+  card.style.display = 'block';
+
+  list.innerHTML = history.map(h => `
+    <div class="history-item">
+      <span class="history-badge">${icons[h.status]}</span>
+      <span class="history-text">${labels[h.status]}${h.readText ? ' — ' + h.readText : ''}</span>
+      <span class="history-time">${h.time}</span>
+    </div>
+  `).join('');
+}
+
+// ============================================================
+// 起動
+// ============================================================
+initOCR();
+</script>
 </body>
 </html>
